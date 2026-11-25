@@ -116,7 +116,7 @@ class PlayerRoutesTest {
     @Test
     fun `POST players with brawlhallaId returns 201 Created without steamId`() = testApplication {
         setupRouting()
-        coEvery { mockPlayerService.addPlayerByBrawlhallaId(playerWithoutSteamId.brawlhallaId, testApiKey) } returns
+        coEvery { mockPlayerService.addPlayerByBrawlhallaId(playerWithoutSteamId.brawlhallaId) } returns
             AddPlayerResult.Created(playerWithoutSteamId)
 
         val response = postPlayers("""{"brawlhallaId": ${playerWithoutSteamId.brawlhallaId}}""")
@@ -131,7 +131,7 @@ class PlayerRoutesTest {
     @Test
     fun `POST players with brawlhallaId returns 200 OK when player is already tracked`() = testApplication {
         setupRouting()
-        coEvery { mockPlayerService.addPlayerByBrawlhallaId(testPlayer.brawlhallaId, testApiKey) } returns AddPlayerResult.AlreadyTracked(testPlayer)
+        coEvery { mockPlayerService.addPlayerByBrawlhallaId(testPlayer.brawlhallaId) } returns AddPlayerResult.AlreadyTracked(testPlayer)
 
         val response = postPlayers("""{"brawlhallaId": ${testPlayer.brawlhallaId}}""")
 
@@ -141,7 +141,7 @@ class PlayerRoutesTest {
     @Test
     fun `POST players with unknown brawlhallaId returns 404`() = testApplication {
         setupRouting()
-        coEvery { mockPlayerService.addPlayerByBrawlhallaId(any(), testApiKey) } throws PlayerNotFoundException("BrawlhallaId 42 not found")
+        coEvery { mockPlayerService.addPlayerByBrawlhallaId(any()) } throws PlayerNotFoundException("BrawlhallaId 42 not found")
 
         val response = postPlayers("""{"brawlhallaId": 42}""")
 
@@ -160,7 +160,7 @@ class PlayerRoutesTest {
         assertEquals(HttpStatusCode.BadRequest, response.status)
         assertEquals("Provide exactly one of brawlhallaId or steamId", response.errorField())
         coVerify(exactly = 0) { mockPlayerService.addPlayerBySteamId(any(), any()) }
-        coVerify(exactly = 0) { mockPlayerService.addPlayerByBrawlhallaId(any(), any()) }
+        coVerify(exactly = 0) { mockPlayerService.addPlayerByBrawlhallaId(any()) }
     }
 
     @Test

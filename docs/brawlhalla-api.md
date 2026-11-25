@@ -740,6 +740,15 @@ Les erreurs sont en **`text/plain`**, pas en JSON :
 
 Pour distinguer « joueur inconnu » de « joueur non classé », appeler `mode=all` d'abord.
 
+> **Faux 404 intermittents (observés le 25/11/2026).** La v1 répond parfois `404 Player not found`
+> pour des joueurs qui existent, par épisodes de quelques secondes, **sans 429 ni en-tête de quota** :
+> 16 requêtes parallèles → 16 × 404 ; 20 requêtes séquentielles rapides → 4 × 200 puis 16 × 404 ;
+> 1 requête / 2 s pendant 60 s → 4 × 404 au milieu de 26 × 200 ; 1 requête / s pendant 60 s → 50 × 200.
+> Le même joueur repasse en 200 en 1 à 5 s. La cause (limite de rafale cachée ou instabilité) n'est
+> pas établie. Un 404 v1 n'est donc fiable qu'après quelques nouvelles tentatives espacées : le
+> backend retente 3 fois (2 s, 5 s, 15 s) dans le job, 2 fois (1 s, 3 s) sur `POST /players`.
+> La latence observée est d'environ 1 s par appel.
+
 ### Écarts entre v0 et v1
 
 | Sujet | v0 | v1 |
@@ -753,6 +762,8 @@ Pour distinguer « joueur inconnu » de « joueur non classé », appeler `mode=
 | `legend_name_key` | Présent | **Absent** (seulement `legend_id`) |
 | `clan` | Présent dans `/stats` | Absent |
 | Couverture | Certains comptes anciens (ex. id 2) existent en v0 | Les mêmes comptes répondent 404 |
+| Régions | `jpn` en paramètre | Paramètre `JPN`, mais les entrées du classement portent `"region": "JPS"` |
+| Fiabilité des 404 | Pas observé | Faux 404 intermittents (voir [Erreurs v1](#erreurs-v1)) |
 | Fraîcheur | Classement observé en retard sur la v1 lors d'un premier appel | À jour |
 
 ---

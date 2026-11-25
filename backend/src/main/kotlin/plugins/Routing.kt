@@ -9,6 +9,8 @@ import com.brawlpulse.api.features.snapshot.DailySnapshotsService
 import com.brawlpulse.api.features.stats.PlayerStatsService
 import com.brawlpulse.api.features.stats.statsRoutes
 import com.brawlpulse.api.infrastructure.brawlhalla.BrawlhallaDao
+import com.brawlpulse.api.infrastructure.brawlhalla.RateLimiter
+import kotlin.time.Duration.Companion.minutes
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.authenticate
@@ -26,14 +28,17 @@ import kotlinx.serialization.json.put
 fun Application.configureRouting() {
     val bhApiKey = System.getProperty("BH_API_KEY") ?: error("BH_API_KEY not configured")
 
-    val bhClient = BrawlhallaDao()
+    // One limiter for every v1 call (job and POST /players): the official quota is
+    // 2 000 requests / 5 min, 1 500 leaves room for retries and other clients.
+    val v1RateLimiter = RateLimiter(maxRequests = 1500, window = 5.minutes)
+    val bhClient = BrawlhallaDao(v1RateLimiter = v1RateLimiter)
     val playerRepository = PlayerRepositoryImpl()
     val snapshotRepository = DailySnapshotsRepositoryImpl()
-    val dailySnapshotService = DailySnapshotsService(snapshotRepository)
+    val dailySnapshotService = DailySnapshotsService(snapshotRepository, bhClient)
     val playerService = PlayerService(bhClient, playerRepository, dailySnapshotService)
     val playerStatsService = PlayerStatsService(playerRepository, snapshotRepository)
 
-    val snapshotJob = DailySnapshotJob(playerRepository, snapshotRepository, bhClient, bhApiKey)
+    val snapshotJob = DailySnapshotJob(playerRepository, dailySnapshotService)
 
     // Isolated scope: a crash in the job does not propagate to the Ktor server
     val schedulerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

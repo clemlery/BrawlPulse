@@ -1,7 +1,5 @@
 package com.brawlpulse.api.features.snapshot
 
-import com.brawlpulse.api.infrastructure.brawlhalla.models.PlayerStatsGlobal
-import com.brawlpulse.api.infrastructure.brawlhalla.models.PlayerStatsRanked
 import com.brawlpulse.api.plugins.dbQuery
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
@@ -15,18 +13,17 @@ class DailySnapshotsRepositoryImpl : DailySnapshotsRepository {
 
     // insertIgnore generates INSERT … ON CONFLICT DO NOTHING for PostgreSQL
     override suspend fun addDailySnapshot(
-        id: Int,
-        playerStatsGlobal: PlayerStatsGlobal,
-        playerStatsRanked: PlayerStatsRanked
+        playerId: Int,
+        stats: SnapshotStats
     ): Unit = dbQuery {
         DailySnapshotsTable.insertIgnore {
-            it[DailySnapshotsTable.playerId] = id
+            it[DailySnapshotsTable.playerId] = playerId
             it[DailySnapshotsTable.snapshotDate] = LocalDate.now()
-            it[DailySnapshotsTable.wins] = playerStatsGlobal.wins
-            it[DailySnapshotsTable.games] = playerStatsGlobal.games
-            it[DailySnapshotsTable.rating] = playerStatsRanked.rating
-            it[DailySnapshotsTable.peakRating] = playerStatsRanked.peakRating
-            it[DailySnapshotsTable.legendsRaw] = playerStatsGlobal.legends
+            it[DailySnapshotsTable.wins] = stats.wins
+            it[DailySnapshotsTable.games] = stats.games
+            it[DailySnapshotsTable.rating] = stats.rating
+            it[DailySnapshotsTable.peakRating] = stats.peakRating
+            it[DailySnapshotsTable.legendsRaw] = stats.legendsRaw
             it[DailySnapshotsTable.createdAt] = OffsetDateTime.now()
         }
     }

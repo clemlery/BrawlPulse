@@ -51,7 +51,7 @@ fun Route.playerRoutes(playerService: PlayerService, bhApiKey: String) {
 
         try {
             val result = if (brawlhallaId != null) {
-                playerService.addPlayerByBrawlhallaId(brawlhallaId, bhApiKey)
+                playerService.addPlayerByBrawlhallaId(brawlhallaId)
             } else {
                 playerService.addPlayerBySteamId(steamId!!, bhApiKey)
             }

@@ -7,6 +7,7 @@ import com.brawlpulse.api.features.player.exceptions.SteamIdNotLinkedException
 import com.brawlpulse.api.features.player.result.AddPlayerResult
 import com.brawlpulse.api.features.player.result.DeletePlayerResult
 import com.brawlpulse.api.features.snapshot.DailySnapshotsService
+import com.brawlpulse.api.infrastructure.brawlhalla.BadRequestException
 import com.brawlpulse.api.infrastructure.brawlhalla.BrawlhallaDao
 import com.brawlpulse.api.infrastructure.brawlhalla.InvalidApiKeyException
 import com.brawlpulse.api.infrastructure.brawlhalla.NotFoundException
@@ -14,6 +15,7 @@ import com.brawlpulse.api.infrastructure.brawlhalla.RateLimitExceededException
 import com.brawlpulse.api.infrastructure.brawlhalla.ServerErrorException
 import com.brawlpulse.api.infrastructure.brawlhalla.UncoveredException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlin.time.Duration.Companion.seconds
 
 open class PlayerService(
     private val bhClient : BrawlhallaDao,
@@ -22,7 +24,8 @@ open class PlayerService(
 ) {
 
     /**
-     * Tracks the player linked to [steamId], resolved through the v0 search.
+     * Tracks the player linked to [steamId], resolved through the v0 search: the
+     * only call that still needs the API key.
      * A player already tracked by Brawlhalla ID gets the Steam ID recorded.
      */
     open suspend fun addPlayerBySteamId(steamId : Long, apiKey: String) : AddPlayerResult {
@@ -37,13 +40,14 @@ open class PlayerService(
             val linked = playerRepository.linkSteamId(existing.id, steamId) ?: existing
             return AddPlayerResult.AlreadyTracked(linked)
         }
-        return track(brawlhallaId, steamId, apiKey, notLinked)
+        return track(brawlhallaId, steamId, notLinked)
     }
 
-    open suspend fun addPlayerByBrawlhallaId(brawlhallaId : Int, apiKey: String) : AddPlayerResult {
+    /** Tracks a player straight from its Brawlhalla ID (v1 API, no key needed). */
+    open suspend fun addPlayerByBrawlhallaId(brawlhallaId : Int) : AddPlayerResult {
         playerRepository.getPlayerByBrawlhallaId(brawlhallaId)?.let { return AddPlayerResult.AlreadyTracked(it) }
 
-        return track(brawlhallaId, null, apiKey) { e ->
+        return track(brawlhallaId, null) { e ->
             PlayerNotFoundException("BrawlhallaId : $brawlhallaId is not in brawlhalla's databases", e)
         }
     }
@@ -57,19 +61,21 @@ open class PlayerService(
         }
     }
 
-    /** Fetches the player's stats, stores the player and its first snapshot. */
+    /** Fetches the player's stats (v1), stores the player and its first snapshot. */
     private suspend fun track(
         brawlhallaId: Int,
         steamId: Long?,
-        apiKey: String,
         onNotFound: (Throwable) -> PlayerServiceException
     ): AddPlayerResult {
-        val (playerStatsGlobal, playerStatsRanked) = callBrawlhalla(onNotFound) {
-            bhClient.getPlayerGlobalStats(brawlhallaId, apiKey) to bhClient.getPlayerRankedStats(brawlhallaId, apiKey)
-        }
-        val player = playerRepository.addPlayer(brawlhallaId, playerStatsGlobal.name, steamId)
-        dailySnapshotService.addDailySnapshot(player.id, playerStatsGlobal, playerStatsRanked)
+        // Short retries: a client is waiting, and the v1 API sometimes answers a spurious 404.
+        val stats = callBrawlhalla(onNotFound) { dailySnapshotService.fetchStats(brawlhallaId, ADD_PLAYER_RETRY_DELAYS) }
+        val player = playerRepository.addPlayer(brawlhallaId, stats.name, steamId)
+        dailySnapshotService.saveSnapshot(player.id, stats)
         return AddPlayerResult.Created(player)
+    }
+
+    private companion object {
+        val ADD_PLAYER_RETRY_DELAYS = listOf(1.seconds, 3.seconds)
     }
 
     /** Translates Brawlhalla client failures into service exceptions. */
@@ -90,5 +96,7 @@ open class PlayerService(
         throw BrawlhallaApiUnavailableException("Brawlhalla API timeout", e)
     } catch (e: UncoveredException) {
         throw BrawlhallaApiUnavailableException("Unexpected Brawlhalla API error", e)
+    } catch (e: BadRequestException) {
+        throw BrawlhallaApiUnavailableException("Brawlhalla API rejected the request", e)
     }
 }
