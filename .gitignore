@@ -110,3 +110,9 @@ $RECYCLE.BIN/
 CLAUDE.md
 brawlhalla-api-audit.md
 .claude/
+# ------------------------------------------------------------
+#  Scripts (uv project in scripts/)
+# ------------------------------------------------------------
+# Generated datasets and their checkpoints
+data/
+scripts/.venv/
