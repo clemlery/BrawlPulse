@@ -1,5 +1,8 @@
 package com.brawlpulse.api.plugins
 
+import com.brawlpulse.api.features.dashboard.DashboardRepositoryImpl
+import com.brawlpulse.api.features.dashboard.DashboardService
+import com.brawlpulse.api.features.dashboard.dashboardRoutes
 import com.brawlpulse.api.features.player.PlayerRepositoryImpl
 import com.brawlpulse.api.features.player.PlayerService
 import com.brawlpulse.api.features.player.playerRoutes
@@ -14,6 +17,7 @@ import kotlin.time.Duration.Companion.minutes
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.authenticate
+import io.ktor.server.http.content.staticResources
 import io.ktor.server.resources.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -39,6 +43,7 @@ fun Application.configureRouting() {
     val playerStatsService = PlayerStatsService(playerRepository, snapshotRepository)
 
     val snapshotJob = DailySnapshotJob(playerRepository, dailySnapshotService)
+    val dashboardService = DashboardService(DashboardRepositoryImpl(), playerRepository, snapshotRepository)
 
     // Isolated scope: a crash in the job does not propagate to the Ktor server
     val schedulerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -76,5 +81,9 @@ fun Application.configureRouting() {
 
         playerRoutes(playerService, bhApiKey)
         statsRoutes(playerStatsService)
+        dashboardRoutes(dashboardService, snapshotJob::status)
+
+        // One-page web dashboard (src/main/resources/static/index.html).
+        staticResources("/", "static")
     }
 }

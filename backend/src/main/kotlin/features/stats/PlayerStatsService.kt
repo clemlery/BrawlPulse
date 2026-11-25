@@ -19,14 +19,7 @@ open class PlayerStatsService(
         val allSnapshots = dailySnapshotsRepository.getAllSnapshots(player.id)
         if (allSnapshots.isEmpty()) return GetPlayerStatsResult.NoSnapshots
 
-        val cutoffDate: LocalDate = when (period) {
-            "7d" -> LocalDate.now().minusDays(7)
-            "4w" -> LocalDate.now().minusWeeks(4)
-            "6m" -> LocalDate.now().minusMonths(6)
-            "1y" -> LocalDate.now().minusYears(1)
-            "all" -> LocalDate.MIN
-            else -> return GetPlayerStatsResult.InvalidPeriod
-        }
+        val cutoffDate: LocalDate = periodStart(period) ?: return GetPlayerStatsResult.InvalidPeriod
 
         val inPeriod = allSnapshots.filter { it.snapshotDate >= cutoffDate }
         val snapshots = if (inPeriod.isEmpty()) allSnapshots else inPeriod

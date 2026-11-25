@@ -1,6 +1,6 @@
 # ============================================================
 #  BrawlPulse — .gitignore
-#  Monorepo: Ktor backend / discord.js bot / PostgreSQL
+#  Monorepo: Ktor backend + web dashboard / PostgreSQL / scripts
 # ============================================================
 
 # ------------------------------------------------------------
@@ -30,24 +30,11 @@ backend/local.properties
 *.ipr
 
 # ------------------------------------------------------------
-#  Discord bot (Python)
+#  Python (scripts/)
 # ------------------------------------------------------------
 __pycache__/
 *.pyc
 *.pyo
-bot/.venv/
-
-# Legacy Node.js artifacts
-bot/node_modules/
-bot/dist/
-bot/.npm/
-
-# Node logs
-bot/logs/
-bot/*.log
-bot/npm-debug.log*
-bot/yarn-debug.log*
-bot/yarn-error.log*
 
 # ------------------------------------------------------------
 #  Database

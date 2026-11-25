@@ -34,6 +34,11 @@ class DailySnapshotJob(
 ) {
     private val logger = LoggerFactory.getLogger(DailySnapshotJob::class.java)
     private val running = AtomicBoolean(false)
+    private val processed = AtomicInteger()
+    @Volatile private var total = 0
+
+    /** Progress of the current run (first pass), or of the last one when idle. */
+    fun status() = SnapshotJobStatus(running.get(), processed.get(), total)
 
     init {
         require(concurrency > 0) { "concurrency must be positive" }
@@ -55,6 +60,8 @@ class DailySnapshotJob(
 
     private suspend fun snapshotAllPlayers() {
         val players = playerRepository.getAllPlayers()
+        total = players.size
+        processed.set(0)
         logger.info("Daily snapshot job started – {} tracked players, concurrency={}", players.size, concurrency)
         val startedAt = System.nanoTime()
 
@@ -109,6 +116,7 @@ class DailySnapshotJob(
                                 )
                             }
                         }
+                        if (!finalAttempt) processed.incrementAndGet()
                         val count = done.incrementAndGet()
                         if (count % PROGRESS_EVERY == 0) {
                             logger.info("Daily snapshot progress – {}/{} players", count, players.size)
@@ -147,3 +155,5 @@ class DailySnapshotJob(
         private const val PROGRESS_EVERY = 500
     }
 }
+
+data class SnapshotJobStatus(val running: Boolean, val processed: Int, val total: Int)
