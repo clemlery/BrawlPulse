@@ -2,6 +2,7 @@ package com.brawlpulse.api.features.stats
 
 import com.brawlpulse.api.features.stats.result.GetPlayerStatsResult
 import com.brawlpulse.api.plugins.configureSerialization
+import com.brawlpulse.api.plugins.configureStatusPages
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -9,6 +10,7 @@ import io.ktor.server.routing.*
 import io.ktor.server.testing.*
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.serialization.json.*
 import org.junit.Before
@@ -39,6 +41,7 @@ class PlayerStatsRoutesTest {
     private fun ApplicationTestBuilder.setupRouting() {
         application {
             configureSerialization()
+            configureStatusPages()
             routing {
                 statsRoutes(mockPlayerStatsService)
             }
@@ -48,7 +51,7 @@ class PlayerStatsRoutesTest {
     @Test
     fun `GET players stats returns 200 with correct body`() = testApplication {
         setupRouting()
-        coEvery { mockPlayerStatsService.getPlayerStats(12345L, "7d") } returns GetPlayerStatsResult.Success(testStats)
+        coEvery { mockPlayerStatsService.getPlayerStats(12345, "7d") } returns GetPlayerStatsResult.Success(testStats)
 
         val response = client.get("/players/12345/stats?period=7d")
 
@@ -64,7 +67,7 @@ class PlayerStatsRoutesTest {
     @Test
     fun `GET players stats defaults to 7d period when not specified`() = testApplication {
         setupRouting()
-        coEvery { mockPlayerStatsService.getPlayerStats(12345L, "7d") } returns GetPlayerStatsResult.Success(testStats)
+        coEvery { mockPlayerStatsService.getPlayerStats(12345, "7d") } returns GetPlayerStatsResult.Success(testStats)
 
         val response = client.get("/players/12345/stats")
 
@@ -79,6 +82,7 @@ class PlayerStatsRoutesTest {
         val response = client.get("/players/99999/stats")
 
         assertEquals(HttpStatusCode.NotFound, response.status)
+        assertEquals("Player not tracked", response.errorField())
     }
 
     @Test
@@ -99,14 +103,34 @@ class PlayerStatsRoutesTest {
         val response = client.get("/players/12345/stats?period=bad")
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals("Invalid period. Supported: 7d, 4w, 6m, 1y, all", response.errorField())
     }
 
     @Test
-    fun `GET players stats returns 400 for invalid steamId`() = testApplication {
+    fun `GET players stats looks the player up by brawlhallaId`() = testApplication {
+        setupRouting()
+        coEvery { mockPlayerStatsService.getPlayerStats(5461700, "all") } returns GetPlayerStatsResult.Success(testStats)
+
+        val response = client.get("/players/5461700/stats?period=all")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        coVerify(exactly = 1) { mockPlayerStatsService.getPlayerStats(5461700, "all") }
+    }
+
+    @Test
+    fun `GET players stats returns 400 for invalid brawlhallaId`() = testApplication {
         setupRouting()
 
-        val response = client.get("/players/not-a-number/stats")
+        // A Steam ID does not fit in a Brawlhalla ID (Int): rejected, not truncated.
+        for (invalid in listOf("not-a-number", "0", "76561198123456789")) {
+            val response = client.get("/players/$invalid/stats")
 
-        assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals(HttpStatusCode.BadRequest, response.status, "for $invalid")
+            assertEquals("Invalid brawlhallaId", response.errorField())
+        }
+        coVerify(exactly = 0) { mockPlayerStatsService.getPlayerStats(any(), any()) }
     }
+
+    private suspend fun HttpResponse.errorField(): String =
+        Json.parseToJsonElement(bodyAsText()).jsonObject["error"]!!.jsonPrimitive.content
 }

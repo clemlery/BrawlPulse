@@ -9,6 +9,30 @@ Here are some useful links to get you started:
 - The [Ktor Slack chat](https://app.slack.com/client/T09229ZC6/C0A974TJ9). You'll need
   to [request an invite](https://surveys.jetbrains.com/s3/kotlin-slack-sign-up) to join.
 
+## API routes
+
+Players are identified by their **Brawlhalla ID**. A Steam ID is optional: it is only
+stored when the player was added by Steam ID.
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| `GET` | `/health` | Server and database status |
+| `POST` | `/players` | Track a player. Body: `{"brawlhallaId": 5461700}` **or** `{"steamId": 76561198000000000}` (exactly one) |
+| `DELETE` | `/players/{brawlhallaId}` | Stop tracking a player (its snapshots are deleted) |
+| `GET` | `/players/{brawlhallaId}/stats?period=7d` | Deltas over `7d`, `4w`, `6m`, `1y` or `all` |
+| `POST` | `/admin/snapshot/run` | Run the daily snapshot job now (`Authorization: Bearer $ADMIN_TOKEN`) |
+
+`POST /players` answers `201` with the new player, `200` if it was already tracked
+(adding by Steam ID a player already tracked by Brawlhalla ID records the Steam ID),
+`404` if the Brawlhalla ID does not exist or the Steam ID is not linked to an account,
+`503` if the Brawlhalla API is unavailable.
+
+Errors always have a generic JSON body, details stay in the server logs:
+
+```json
+{"error": "Provide exactly one of brawlhallaId or steamId"}
+```
+
 ## Features
 
 Here's a list of features included in this project:

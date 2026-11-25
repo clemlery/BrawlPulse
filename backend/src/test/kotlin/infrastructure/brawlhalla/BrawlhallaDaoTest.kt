@@ -90,4 +90,15 @@ class BrawlhallaDaoTest {
         assertEquals(2, player.brawlhallaId)
         assertEquals("bmgtherealfirstdan", player.name)
     }
+
+    @Test
+    fun `global stats of an unknown brawlhalla id maps the empty object to NotFoundException`() = runBlocking {
+        val dao = daoRespondingJson("{}")
+
+        val exception = assertFailsWith<NotFoundException> {
+            dao.getPlayerGlobalStats(999999999, apiKey)
+        }
+
+        assertFalse(exception.fullStackTrace().contains(apiKey), "API key leaked in stack trace")
+    }
 }

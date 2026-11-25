@@ -19,6 +19,7 @@ import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 class BrawlhallaDao(engine: HttpClientEngine = CIO.create()) {
 
@@ -89,7 +90,12 @@ class BrawlhallaDao(engine: HttpClientEngine = CIO.create()) {
             }
         }
 
-        return response.body()
+        // For an unknown Brawlhalla ID the API answers 200 with an empty object instead of a 404.
+        val body = response.body<JsonElement>()
+        if (body is JsonObject && body.isEmpty()) {
+            throw NotFoundException("No Brawlhalla player with ID $brawlhallaId")
+        }
+        return Json.decodeFromJsonElement(PlayerStatsGlobal.serializer(), body)
     }
 
     suspend fun getPlayerRankedStats(

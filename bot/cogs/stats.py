@@ -1,8 +1,12 @@
+import logging
+
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from services.api_client import ApiClient
+from services.api_client import ApiClient, parse_brawlhalla_id
+
+logger = logging.getLogger(__name__)
 
 PERIOD_LABELS = {
     "7d": "last 7 days",
@@ -43,9 +47,9 @@ def _build_stats_embed(data: dict, period: str) -> discord.Embed:
 
 
 class PeriodSelect(discord.ui.Select):
-    def __init__(self, api: ApiClient, steam_id: int) -> None:
+    def __init__(self, api: ApiClient, brawlhalla_id: int) -> None:
         self.api = api
-        self.steam_id = steam_id
+        self.brawlhalla_id = brawlhalla_id
         options = [
             discord.SelectOption(label="Last 7 days", value="7d", emoji="📅"),
             discord.SelectOption(label="Last 4 weeks", value="4w", emoji="📆"),
@@ -57,7 +61,7 @@ class PeriodSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         period = self.values[0]
-        result = await self.api.get_player_stats(self.steam_id, period)
+        result = await self.api.get_player_stats(self.brawlhalla_id, period)
         if result["success"]:
             embed = _build_stats_embed(result["data"], period)
             await interaction.response.edit_message(embed=embed, view=self.view)
@@ -69,9 +73,9 @@ class PeriodSelect(discord.ui.Select):
 
 
 class PeriodView(discord.ui.View):
-    def __init__(self, api: ApiClient, steam_id: int) -> None:
+    def __init__(self, api: ApiClient, brawlhalla_id: int) -> None:
         super().__init__(timeout=300)
-        self.add_item(PeriodSelect(api, steam_id))
+        self.add_item(PeriodSelect(api, brawlhalla_id))
 
 
 class Stats(commands.Cog):
@@ -81,7 +85,7 @@ class Stats(commands.Cog):
 
     @app_commands.command(name="stats", description="Show stat deltas for a tracked player")
     @app_commands.describe(
-        steam_id="Steam ID of the player",
+        brawlhalla_id="Brawlhalla ID of the player",
         period="Time period (default: last 7 days)",
     )
     @app_commands.choices(
@@ -96,22 +100,23 @@ class Stats(commands.Cog):
     async def stats(
         self,
         interaction: discord.Interaction,
-        steam_id: str,
+        brawlhalla_id: str,
         period: str = "7d",
     ) -> None:
-        if not steam_id.isdigit():
+        parsed_id = parse_brawlhalla_id(brawlhalla_id)
+        if parsed_id is None:
             await interaction.response.send_message(
-                "❌ Invalid Steam ID format.",
+                "❌ Invalid Brawlhalla ID. It must be a positive number.",
                 ephemeral=True,
             )
             return
 
         await interaction.response.defer()
-        result = await self.api.get_player_stats(int(steam_id), period)
+        result = await self.api.get_player_stats(parsed_id, period)
 
         if result["success"]:
             embed = _build_stats_embed(result["data"], period)
-            view = PeriodView(self.api, int(steam_id))
+            view = PeriodView(self.api, parsed_id)
             await interaction.followup.send(embed=embed, view=view)
         elif result["error"] == "not_found":
             await interaction.followup.send(
@@ -124,6 +129,7 @@ class Stats(commands.Cog):
                 ephemeral=True,
             )
         else:
+            logger.warning("/stats failed: %s", result.get("message"))
             await interaction.followup.send(
                 "❌ An unexpected error occurred. Please try again.",
                 ephemeral=True,

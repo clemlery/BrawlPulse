@@ -7,7 +7,8 @@ interface DailySnapshotsRepository {
 
     suspend fun addDailySnapshot(id: Int, playerStatsGlobal: PlayerStatsGlobal, playerStatsRanked: PlayerStatsRanked)
 
-    suspend fun deleteAllSnapshots(steamId: Long)
+    suspend fun deleteAllSnapshots(playerId: Int)
 
-    suspend fun getAllSnapshots(steamId: Long): List<DailySnapshot>
+    /** Snapshots of the tracked player [playerId] (tracked_players.id), oldest first. */
+    suspend fun getAllSnapshots(playerId: Int): List<DailySnapshot>
 }

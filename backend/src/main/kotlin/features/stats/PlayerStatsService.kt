@@ -12,11 +12,11 @@ open class PlayerStatsService(
     private val dailySnapshotsRepository: DailySnapshotsRepository
 ) {
 
-    open suspend fun getPlayerStats(steamId: Long, period: String): GetPlayerStatsResult {
-        val player = playerRepository.getPlayer(steamId)
+    open suspend fun getPlayerStats(brawlhallaId: Int, period: String): GetPlayerStatsResult {
+        val player = playerRepository.getPlayerByBrawlhallaId(brawlhallaId)
             ?: return GetPlayerStatsResult.PlayerNotFound
 
-        val allSnapshots = dailySnapshotsRepository.getAllSnapshots(steamId)
+        val allSnapshots = dailySnapshotsRepository.getAllSnapshots(player.id)
         if (allSnapshots.isEmpty()) return GetPlayerStatsResult.NoSnapshots
 
         val cutoffDate: LocalDate = when (period) {

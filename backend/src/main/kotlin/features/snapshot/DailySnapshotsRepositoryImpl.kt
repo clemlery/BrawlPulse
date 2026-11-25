@@ -1,10 +1,8 @@
 package com.brawlpulse.api.features.snapshot
 
-import com.brawlpulse.api.features.player.PlayerTable
 import com.brawlpulse.api.infrastructure.brawlhalla.models.PlayerStatsGlobal
 import com.brawlpulse.api.infrastructure.brawlhalla.models.PlayerStatsRanked
 import com.brawlpulse.api.plugins.dbQuery
-import org.jetbrains.exposed.sql.JoinType
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.deleteWhere
@@ -33,21 +31,14 @@ class DailySnapshotsRepositoryImpl : DailySnapshotsRepository {
         }
     }
 
-    override suspend fun deleteAllSnapshots(steamId: Long): Unit = dbQuery {
-        val playerId = PlayerTable
-            .select(PlayerTable.id)
-            .where { PlayerTable.steamId eq steamId }
-            .singleOrNull()
-            ?.get(PlayerTable.id)
-            ?: return@dbQuery
-        DailySnapshotsTable.deleteWhere { DailySnapshotsTable.playerId eq playerId.value }
+    override suspend fun deleteAllSnapshots(playerId: Int): Unit = dbQuery {
+        DailySnapshotsTable.deleteWhere { DailySnapshotsTable.playerId eq playerId }
     }
 
-    override suspend fun getAllSnapshots(steamId: Long): List<DailySnapshot> = dbQuery {
+    override suspend fun getAllSnapshots(playerId: Int): List<DailySnapshot> = dbQuery {
         DailySnapshotsTable
-            .join(PlayerTable, JoinType.INNER, DailySnapshotsTable.playerId, PlayerTable.id)
             .selectAll()
-            .where { PlayerTable.steamId eq steamId }
+            .where { DailySnapshotsTable.playerId eq playerId }
             .orderBy(DailySnapshotsTable.snapshotDate to SortOrder.ASC)
             .map { row ->
                 DailySnapshot(
