@@ -21,3 +21,23 @@ Requests are rate limited below the official quotas (v1: 1 500 / 5 min, v0: 170 
 and 8 / s) and retried with exponential backoff on 429 and 5xx (`Retry-After` is honoured).
 Progress is checkpointed after every page in `<out>.checkpoint.json`: re-running the same
 command resumes where it stopped; `--restart` starts over.
+
+## seed_players.py
+
+Inserts the CSV's players into `tracked_players` (`brawlhalla_id`, `current_name`) and
+`player_names`, in a single transaction (`COPY` into a temporary table, then
+`INSERT ... SELECT ... ON CONFLICT DO NOTHING`). Re-running it is harmless: players
+already tracked are skipped.
+
+```bash
+uv run seed_players.py --dry-run              # report what would be inserted, roll back
+uv run seed_players.py --limit 100            # first 100 players of the CSV only
+uv run seed_players.py --host localhost --port 5432
+```
+
+Credentials come from `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` (environment,
+then the repository's root `.env`). Databases created before migration 003 must apply
+it first (see `db/README.md`).
+
+No `daily_snapshots` row is created: leaderboard wins and games only cover ranked 1v1,
+while snapshots store all-modes totals. The backend's daily job takes the first snapshot.
