@@ -163,4 +163,17 @@ class DailySnapshotJobTest {
         coVerify(exactly = 1) { snapshotsRepository.addDailySnapshot(2, any()) }
         coVerify(exactly = 5) { bhClient.getPlayerStatsAllV1(1002) }
     }
+
+    @Test
+    fun `resume only snapshots players without a snapshot since the date`() = runBlocking {
+        val since = java.time.LocalDate.of(2026, 11, 25)
+        coEvery { playerRepository.getPlayersWithoutSnapshotSince(since) } returns listOf(player(7))
+        coEvery { bhClient.getPlayerStatsAllV1(1007) } returns all(1007)
+        coEvery { bhClient.getPlayerStatsRanked1v1V1(1007) } returns ranked(1007)
+
+        job().runDailySnapshot(resumeSince = since)
+
+        coVerify(exactly = 0) { playerRepository.getAllPlayers() }
+        coVerify(exactly = 1) { snapshotsRepository.addDailySnapshot(7, any()) }
+    }
 }

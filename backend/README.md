@@ -20,7 +20,7 @@ stored when the player was added by Steam ID.
 | `POST` | `/players` | Track a player. Body: `{"brawlhallaId": 5461700}` **or** `{"steamId": 76561198000000000}` (exactly one) |
 | `DELETE` | `/players/{brawlhallaId}` | Stop tracking a player (its snapshots are deleted) |
 | `GET` | `/players/{brawlhallaId}/stats?period=7d` | Deltas over `7d`, `4w`, `6m`, `1y` or `all` |
-| `POST` | `/admin/snapshot/run` | Run the daily snapshot job now (`Authorization: Bearer $ADMIN_TOKEN`) |
+| `POST` | `/admin/snapshot/run` | Run the daily snapshot job now (`Authorization: Bearer $ADMIN_TOKEN`). `?resumeSince=YYYY-MM-DD` only snapshots players without a snapshot since that date, to finish an interrupted run |
 | `GET` | `/overview` | Dashboard figures: counts, snapshots per day, rating distribution, job progress |
 | `GET` | `/players?period=7d&q=&sort=rating&order=desc&limit=50&offset=0` | Tracked players with their latest snapshot and deltas over the period. `sort`: `rating`, `peakRating`, `games`, `name`, `ratingDelta`, `gamesDelta` |
 | `GET` | `/players/{brawlhallaId}/snapshots` | Daily snapshots of a player, oldest first |

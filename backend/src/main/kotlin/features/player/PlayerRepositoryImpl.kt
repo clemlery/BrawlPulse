@@ -1,6 +1,12 @@
 package com.brawlpulse.api.features.player
 
+import com.brawlpulse.api.features.snapshot.DailySnapshotsTable
 import com.brawlpulse.api.plugins.dbQuery
+import org.jetbrains.exposed.sql.SortOrder
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.greaterEq
+import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.notExists
+import java.time.LocalDate
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.deleteWhere
 import java.time.OffsetDateTime
@@ -44,7 +50,20 @@ class PlayerRepositoryImpl : PlayerRepository {
     }
 
     override suspend fun getAllPlayers(): List<Player> = dbQuery {
-        PlayerDAO.all().map(::daoToModel)
+        PlayerDAO.all().orderBy(PlayerTable.id to SortOrder.ASC).map(::daoToModel)
+    }
+
+    override suspend fun getPlayersWithoutSnapshotSince(date: LocalDate): List<Player> = dbQuery {
+        val snapshotSince = DailySnapshotsTable
+            .select(DailySnapshotsTable.id)
+            .where {
+                (DailySnapshotsTable.playerId eq PlayerTable.id) and
+                    (DailySnapshotsTable.snapshotDate greaterEq date)
+            }
+        PlayerDAO
+            .find { notExists(snapshotSince) }
+            .orderBy(PlayerTable.id to SortOrder.ASC)
+            .map(::daoToModel)
     }
 
     override suspend fun updatePlayerName(id :Int, newName: String): Player? = dbQuery {

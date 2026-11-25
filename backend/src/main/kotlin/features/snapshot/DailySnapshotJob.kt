@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.slf4j.LoggerFactory
 import java.time.Duration
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.minutes
@@ -44,25 +45,33 @@ class DailySnapshotJob(
         require(concurrency > 0) { "concurrency must be positive" }
     }
 
-    /** Returns false without doing anything when a run is already in progress. */
-    suspend fun runDailySnapshot(): Boolean {
+    /**
+     * Snapshots every tracked player or, with [resumeSince], only those without a
+     * snapshot dated [resumeSince] or later (to finish an interrupted run).
+     * Returns false without doing anything when a run is already in progress.
+     */
+    suspend fun runDailySnapshot(resumeSince: LocalDate? = null): Boolean {
         if (!running.compareAndSet(false, true)) {
             logger.warn("Daily snapshot job already running – skipped")
             return false
         }
         try {
-            snapshotAllPlayers()
+            snapshotAllPlayers(resumeSince)
         } finally {
             running.set(false)
         }
         return true
     }
 
-    private suspend fun snapshotAllPlayers() {
-        val players = playerRepository.getAllPlayers()
+    private suspend fun snapshotAllPlayers(resumeSince: LocalDate?) {
+        val players = if (resumeSince == null) playerRepository.getAllPlayers()
+            else playerRepository.getPlayersWithoutSnapshotSince(resumeSince)
         total = players.size
         processed.set(0)
-        logger.info("Daily snapshot job started – {} tracked players, concurrency={}", players.size, concurrency)
+        logger.info(
+            "Daily snapshot job started – {} players{}, concurrency={}",
+            players.size, resumeSince?.let { " without snapshot since $it (resume)" } ?: " tracked", concurrency
+        )
         val startedAt = System.nanoTime()
 
         val failedFirstPass = snapshot(players, finalAttempt = false)

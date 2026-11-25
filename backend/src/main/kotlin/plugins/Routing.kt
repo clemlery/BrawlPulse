@@ -14,6 +14,7 @@ import com.brawlpulse.api.features.stats.statsRoutes
 import com.brawlpulse.api.infrastructure.brawlhalla.BrawlhallaDao
 import com.brawlpulse.api.infrastructure.brawlhalla.RateLimiter
 import kotlin.time.Duration.Companion.minutes
+import java.time.LocalDate
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.authenticate
@@ -72,8 +73,14 @@ fun Application.configureRouting() {
 
         authenticate("admin-auth") {
             route("/admin") {
+                // ?resumeSince=YYYY-MM-DD only snapshots players without a snapshot
+                // since that date, to finish an interrupted run.
                 post("/snapshot/run") {
-                    schedulerScope.launch { snapshotJob.runDailySnapshot() }
+                    val resumeSince = call.request.queryParameters["resumeSince"]?.let {
+                        runCatching { LocalDate.parse(it) }.getOrNull()
+                            ?: return@post call.respondError(HttpStatusCode.BadRequest, "resumeSince must be a YYYY-MM-DD date")
+                    }
+                    schedulerScope.launch { snapshotJob.runDailySnapshot(resumeSince) }
                     call.respond(HttpStatusCode.Accepted, "Snapshot job triggered")
                 }
             }

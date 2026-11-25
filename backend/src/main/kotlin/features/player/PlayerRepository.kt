@@ -1,5 +1,7 @@
 package com.brawlpulse.api.features.player
 
+import java.time.LocalDate
+
 interface PlayerRepository {
 
     suspend fun addPlayer(
@@ -14,7 +16,11 @@ interface PlayerRepository {
 
     suspend fun getPlayerBySteamId(steamId : Long) : Player?
 
+    /** Every tracked player, ordered by id. */
     suspend fun getAllPlayers() : List<Player>
+
+    /** Players without any snapshot dated [date] or later, ordered by id (job resume). */
+    suspend fun getPlayersWithoutSnapshotSince(date : LocalDate) : List<Player>
 
     suspend fun updatePlayerName(id : Int, newName : String): Player?
 
