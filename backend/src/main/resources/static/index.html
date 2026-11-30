@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrawlPulse</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --text: #191919;
+    --text-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --series: #257de0;
+    --series-hover: #1b64be;
+    --up: #006c10;
+    --down: #c42f30;
+    --notice-bg: #fff6e0;
+    --notice-border: #f2a600;
+    --row-hover: #f2f6fc;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --text: #efefef;
+      --text-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --series: #338ced;
+      --series-hover: #84b9f3;
+      --up: #53c556;
+      --down: #eb6263;
+      --notice-bg: #2a2412;
+      --notice-border: #d28e05;
+      --row-hover: #222a35;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 var(--font); }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  .subtitle { color: var(--text-2); margin: 2px 0 0; }
+  .muted { color: var(--text-2); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .job { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 260px; }
+  .job-bar { height: 6px; border-radius: 3px; background: var(--grid); margin-top: 8px; overflow: hidden; }
+  .job-bar > div { height: 100%; background: var(--series); border-radius: 3px; transition: width .4s; }
+
+  .notice { background: var(--notice-bg); border: 1px solid var(--notice-border); border-radius: 10px; padding: 10px 14px; margin-bottom: 20px; }
+  .notice[hidden] { display: none; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .tile-label { color: var(--text-2); font-size: 13px; }
+  .tile-value { font-size: 28px; font-weight: 600; margin-top: 4px; }
+  .tile-value.hero { font-size: 48px; line-height: 1.1; }
+  .tile-note { color: var(--text-2); font-size: 12px; margin-top: 2px; }
+
+  .charts { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 20px; }
+  @media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+  .chart { position: relative; height: 220px; margin-top: 10px; }
+  .chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .chart .tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .baseline { stroke: var(--axis); stroke-width: 1; }
+  .chart .bar { fill: var(--series); }
+  .chart .bar.active { fill: var(--series-hover); }
+  .chart .hit { fill: transparent; cursor: default; }
+  .chart .line { fill: none; stroke: var(--series); stroke-width: 2; }
+  .chart .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+  .chart .crosshair { stroke: var(--axis); stroke-width: 1; }
+  .chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-2); text-align: center; padding: 0 20px; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+             box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 6px 10px; font-size: 12px; white-space: nowrap; z-index: 5; }
+  .tooltip strong { display: block; font-size: 14px; }
+  .tooltip[hidden] { display: none; }
+  details { margin-top: 8px; color: var(--text-2); font-size: 12px; }
+  details table { margin-top: 6px; }
+
+  .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  select, input[type="search"], button {
+    font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px;
+  }
+  input[type="search"] { min-width: 240px; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:not(:disabled):hover { border-color: var(--axis); }
+
+  .table-wrap { overflow-x: auto; transition: opacity .2s; }
+  .loading { opacity: .5; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
+  td { font-variant-numeric: tabular-nums; }
+  td.name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  th { color: var(--text-2); font-weight: 500; font-size: 12px; }
+  th button { border: 0; background: none; padding: 0; color: inherit; font: inherit; }
+  th button[aria-sort]::after { content: attr(data-arrow); margin-left: 4px; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr.selected { background: var(--row-hover); }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 10px; }
+
+  #detail { margin-top: 20px; }
+  #detail[hidden] { display: none; }
+  .detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .detail-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; }
+  .detail-stats .tile-value { font-size: 20px; }
+  .error { color: var(--down); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>BrawlPulse</h1>
+      <p class="subtitle">Suivi quotidien du classement ranked 1v1</p>
+    </div>
+    <div class="job" id="job" aria-live="polite">
+      <div id="job-text" class="muted">Chargement…</div>
+      <div class="job-bar" id="job-bar" hidden><div id="job-progress" style="width:0"></div></div>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="tiles" aria-label="Indicateurs">
+    <div class="card"><div class="tile-label">Joueurs suivis</div><div class="tile-value hero" id="t-tracked">–</div></div>
+    <div class="card"><div class="tile-label">Avec au moins un snapshot</div><div class="tile-value" id="t-with">–</div><div class="tile-note" id="t-with-note"></div></div>
+    <div class="card"><div class="tile-label">Jours de snapshots</div><div class="tile-value" id="t-days">–</div><div class="tile-note" id="t-days-note"></div></div>
+    <div class="card"><div class="tile-label">Non classés cette saison</div><div class="tile-value" id="t-unranked">–</div><div class="tile-note">rating 0 dans le dernier snapshot</div></div>
+  </section>
+
+  <section class="charts">
+    <div class="card">
+      <h2>Distribution des ratings</h2>
+      <div class="muted">Dernier snapshot de chaque joueur classé, par tranche de 100</div>
+      <div class="chart" id="chart-ratings"></div>
+      <details><summary>Voir les données</summary><table id="table-ratings"></table></details>
+    </div>
+    <div class="card">
+      <h2>Snapshots par jour</h2>
+      <div class="muted">90 derniers jours</div>
+      <div class="chart" id="chart-days"></div>
+      <details><summary>Voir les données</summary><table id="table-days"></table></details>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="filters">
+      <label>Période
+        <select id="period">
+          <option value="7d">7 derniers jours</option>
+          <option value="4w">4 dernières semaines</option>
+          <option value="6m">6 derniers mois</option>
+          <option value="1y">Dernière année</option>
+          <option value="all">Tout</option>
+        </select>
+      </label>
+      <input type="search" id="search" placeholder="Rechercher un joueur…" maxlength="64" aria-label="Rechercher un joueur">
+    </div>
+    <div class="table-wrap" id="table-wrap">
+      <table>
+        <thead><tr id="head"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted num" id="page-info"></span>
+      <span><button id="prev">Précédent</button> <button id="next">Suivant</button></span>
+    </div>
+  </section>
+
+  <section class="card" id="detail" hidden aria-live="polite">
+    <div class="detail-head">
+      <div>
+        <h2 id="d-name"></h2>
+        <div class="muted num" id="d-id"></div>
+      </div>
+      <button id="d-close">Fermer</button>
+    </div>
+    <div class="detail-stats" id="d-stats"></div>
+    <h2 style="margin-top:18px">Évolution du rating</h2>
+    <div class="chart" id="chart-player"></div>
+  </section>
+</main>
+
+<div class="tooltip" id="tooltip" hidden></div>
+
+<script>
+"use strict";
+
+const PAGE_SIZE = 50;
+const MAX_SLOT = 64; // px per bar, gap included
+const REFRESH_RUNNING_MS = 10000;
+const REFRESH_IDLE_MS = 60000;
+const PERIOD_LABELS = { "7d": "7 jours", "4w": "4 semaines", "6m": "6 mois", "1y": "1 an", "all": "tout l'historique" };
+
+const COLUMNS = [
+  { key: "rank", label: "#" },
+  { key: "name", label: "Joueur", sort: "name" },
+  { key: "brawlhallaId", label: "Brawlhalla ID" },
+  { key: "rating", label: "Rating", sort: "rating" },
+  { key: "peakRating", label: "Pic", sort: "peakRating" },
+  { key: "games", label: "Parties", sort: "games" },
+  { key: "ratingDelta", label: "Δ rating", sort: "ratingDelta" },
+  { key: "gamesDelta", label: "Δ parties", sort: "gamesDelta" },
+  { key: "winrate", label: "Winrate période" },
+  { key: "snapshotCount", label: "Snapshots" },
+];
+
+const state = { period: "7d", q: "", sort: "rating", order: "desc", offset: 0, total: 0, selected: null };
+
+const $ = (id) => document.getElementById(id);
+const fmt = new Intl.NumberFormat("fr-FR");
+const fmtDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const fmtDateLong = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+async function api(path) {
+  const res = await fetch(path, { headers: { Accept: "application/json" } });
+  if (res.status === 204) return null;
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((body && body.error) || `HTTP ${res.status}`);
+  return body;
+}
+
+function el(tag, attrs = {}, text) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+function signed(value) {
+  if (value === null || value === undefined) return "–";
+  return (value > 0 ? "+" : value < 0 ? "−" : "±") + fmt.format(Math.abs(value));
+}
+
+// ---------------------------------------------------------------- tooltip
+
+const tooltip = $("tooltip");
+function showTooltip(event, value, label) {
+  tooltip.replaceChildren(el("strong", {}, value), el("span", { class: "muted" }, label));
+  tooltip.hidden = false;
+  const pad = 12;
+  const { width, height } = tooltip.getBoundingClientRect();
+  let x = event.clientX + pad, y = event.clientY - height - pad;
+  if (x + width > window.innerWidth - 8) x = event.clientX - width - pad;
+  if (y < 8) y = event.clientY + pad;
+  tooltip.style.left = `${x + window.scrollX}px`;
+  tooltip.style.top = `${y + window.scrollY}px`;
+}
+function hideTooltip() { tooltip.hidden = true; }
+
+// ---------------------------------------------------------------- charts
+
+function niceMax(value) {
+  if (value <= 0) return 1;
+  const pow = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 2.5, 5, 10].find((s) => s * pow >= value / 4) * pow;
+  return Math.ceil(value / step) * step;
+}
+
+function chartFrame(container, emptyMessage) {
+  container.replaceChildren();
+  if (emptyMessage) {
+    container.append(el("div", { class: "chart-empty" }, emptyMessage));
+    return null;
+  }
+  const width = container.clientWidth, height = container.clientHeight;
+  const m = { top: 8, right: 8, bottom: 24, left: 44 };
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
+  container.append(svg);
+  return { svg, width, height, m, w: width - m.left - m.right, h: height - m.top - m.bottom };
+}
+
+function yAxis(f, max, format = (v) => fmt.format(v)) {
+  for (let i = 0; i <= 4; i++) {
+    const v = (max / 4) * i;
+    const y = f.m.top + f.h - (v / max) * f.h;
+    f.svg.append(svgEl("line", { class: i === 0 ? "baseline" : "grid", x1: f.m.left, x2: f.m.left + f.w, y1: y, y2: y }));
+    const t = svgEl("text", { class: "tick", x: f.m.left - 6, y: y + 4, "text-anchor": "end" });
+    t.textContent = format(v);
+    f.svg.append(t);
+  }
+}
+
+/**
+ * Vertical bars, one per item: { label, value, tip }. With edgeTicks (histograms)
+ * labels sit on the bin boundaries, otherwise under each bar.
+ */
+function barChart(container, items, { ariaLabel, emptyMessage, tickEvery = 1, edgeTicks = false }) {
+  const f = chartFrame(container, items.length ? null : emptyMessage);
+  if (!f) return;
+  f.svg.setAttribute("aria-label", ariaLabel);
+  const max = niceMax(Math.max(...items.map((d) => d.value)));
+  yAxis(f, max);
+  // Cap the width so one or two bars do not turn into slabs; center the group.
+  const slot = Math.min(f.w / items.length, MAX_SLOT);
+  const left = f.m.left + (f.w - slot * items.length) / 2;
+  const gap = Math.min(2, slot * 0.2);
+  const barW = Math.max(1, slot - gap);
+  items.forEach((d, i) => {
+    const x = left + i * slot + gap / 2;
+    const barH = (d.value / max) * f.h;
+    const y = f.m.top + f.h - barH;
+    const r = Math.min(4, barW / 2, barH);
+    // Rounded top only, square at the baseline.
+    const path = `M${x},${y + barH} V${y + r} Q${x},${y} ${x + r},${y} H${x + barW - r} Q${x + barW},${y} ${x + barW},${y + r} V${y + barH} Z`;
+    const bar = svgEl("path", { class: "bar", d: path });
+    f.svg.append(bar);
+    if (i % tickEvery === 0) {
+      const t = svgEl("text", { class: "tick", x: edgeTicks ? left + i * slot : x + barW / 2, y: f.m.top + f.h + 16, "text-anchor": "middle" });
+      t.textContent = d.label;
+      f.svg.append(t);
+    }
+    // Hit target: the whole column, not only the painted bar.
+    const hit = svgEl("rect", { class: "hit", x: left + i * slot, y: f.m.top, width: slot, height: f.h, tabindex: 0,
+                                 "aria-label": `${d.tip}: ${fmt.format(d.value)}` });
+    const on = (e) => {
+      bar.classList.add("active");
+      const box = hit.getBoundingClientRect();
+      showTooltip(e.clientX ? e : { clientX: box.x + box.width / 2, clientY: box.y + 40 }, fmt.format(d.value), d.tip);
+    };
+    const off = () => { bar.classList.remove("active"); hideTooltip(); };
+    hit.addEventListener("pointermove", on);
+    hit.addEventListener("pointerleave", off);
+    hit.addEventListener("focus", on);
+    hit.addEventListener("blur", off);
+    f.svg.append(hit);
+  });
+}
+
+/** Rating over time with a crosshair that snaps to the nearest day. */
+function lineChart(container, points, { ariaLabel, emptyMessage }) {
+  const f = chartFrame(container, points.length ? null : emptyMessage);
+  if (!f) return;
+  f.svg.setAttribute("aria-label", ariaLabel);
+  const values = points.map((p) => p.value);
+  let lo = Math.min(...values), hi = Math.max(...values);
+  if (hi - lo < 40) { lo -= 20; hi += 20; }
+  // Round ticks: a 1/2/2.5/5 x 10^n step, bounds snapped to it.
+  const raw = ((hi - lo) * 1.2) / 4;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].find((m) => m * pow >= raw) * pow;
+  const mid = (lo + hi) / 2;
+  lo = Math.max(0, Math.floor((mid - 2 * step) / step) * step);
+  hi = lo + 4 * step;
+  if (hi < Math.max(...values)) hi += step;
+  const xOf = (i) => f.m.left + (points.length === 1 ? f.w / 2 : (i / (points.length - 1)) * f.w);
+  const yOf = (v) => f.m.top + f.h - ((v - lo) / (hi - lo)) * f.h;
+  const steps = Math.round((hi - lo) / step);
+  for (let i = 0; i <= steps; i++) {
+    const v = lo + step * i, y = yOf(v);
+    f.svg.append(svgEl("line", { class: i === 0 ? "baseline" : "grid", x1: f.m.left, x2: f.m.left + f.w, y1: y, y2: y }));
+    const t = svgEl("text", { class: "tick", x: f.m.left - 6, y: y + 4, "text-anchor": "end" });
+    t.textContent = fmt.format(Math.round(v));
+    f.svg.append(t);
+  }
+  const every = Math.max(1, Math.ceil(points.length / 6));
+  points.forEach((p, i) => {
+    if (i % every !== 0 && i !== points.length - 1) return;
+    const t = svgEl("text", { class: "tick", x: xOf(i), y: f.m.top + f.h + 16, "text-anchor": "middle" });
+    t.textContent = fmtDate(p.date);
+    f.svg.append(t);
+  });
+  if (points.length > 1) {
+    f.svg.append(svgEl("polyline", { class: "line", points: points.map((p, i) => `${xOf(i)},${yOf(p.value)}`).join(" ") }));
+  }
+  const cross = svgEl("line", { class: "crosshair", y1: f.m.top, y2: f.m.top + f.h, visibility: "hidden" });
+  const dot = svgEl("circle", { class: "dot", r: 5, visibility: points.length === 1 ? "visible" : "hidden" });
+  if (points.length === 1) { dot.setAttribute("cx", xOf(0)); dot.setAttribute("cy", yOf(points[0].value)); }
+  f.svg.append(cross, dot);
+  const hit = svgEl("rect", { class: "hit", x: f.m.left - 10, y: f.m.top, width: f.w + 20, height: f.h });
+  hit.addEventListener("pointermove", (e) => {
+    const box = f.svg.getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * f.width;
+    const i = points.length === 1 ? 0 : Math.max(0, Math.min(points.length - 1, Math.round(((x - f.m.left) / f.w) * (points.length - 1))));
+    const p = points[i];
+    for (const [k, v] of [["x1", xOf(i)], ["x2", xOf(i)]]) cross.setAttribute(k, v);
+    dot.setAttribute("cx", xOf(i)); dot.setAttribute("cy", yOf(p.value));
+    cross.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+    showTooltip(e, fmt.format(p.value), `${fmtDateLong(p.date)} · ${fmt.format(p.games)} parties`);
+  });
+  hit.addEventListener("pointerleave", () => {
+    cross.setAttribute("visibility", "hidden");
+    if (points.length > 1) dot.setAttribute("visibility", "hidden");
+    hideTooltip();
+  });
+  f.svg.append(hit);
+}
+
+function dataTable(table, headers, rows) {
+  const head = el("tr");
+  headers.forEach((h) => head.append(el("th", {}, h)));
+  const body = rows.map((r) => { const tr = el("tr"); r.forEach((c) => tr.append(el("td", {}, c))); return tr; });
+  table.replaceChildren(el("thead"), el("tbody"));
+  table.tHead.append(head);
+  table.tBodies[0].append(...body);
+}
+
+// ---------------------------------------------------------------- overview
+
+let overviewTimer = null;
+let lastOverview = null;
+
+async function loadOverview() {
+  clearTimeout(overviewTimer);
+  try {
+    const o = await api("/overview");
+    lastOverview = o;
+    renderOverview(o);
+    overviewTimer = setTimeout(loadOverview, o.snapshotJob.running ? REFRESH_RUNNING_MS : REFRESH_IDLE_MS);
+  } catch (e) {
+    $("job-text").textContent = `Impossible de charger les données : ${e.message}`;
+    $("job-text").className = "error";
+    overviewTimer = setTimeout(loadOverview, REFRESH_IDLE_MS);
+  }
+}
+
+function renderOverview(o) {
+  const job = o.snapshotJob;
+  const jobText = $("job-text");
+  jobText.className = "";
+  if (job.running) {
+    const pct = job.total ? Math.round((job.processed / job.total) * 100) : 0;
+    jobText.textContent = `Snapshot en cours : ${fmt.format(job.processed)} / ${fmt.format(job.total)} joueurs (${pct} %)`;
+    $("job-bar").hidden = false;
+    $("job-progress").style.width = `${pct}%`;
+  } else {
+    $("job-bar").hidden = true;
+    jobText.textContent = o.lastSnapshotDate
+      ? `Dernier snapshot : ${fmtDateLong(o.lastSnapshotDate)} · prochain à 02:00 UTC`
+      : "Aucun snapshot pour l'instant · prochain à 02:00 UTC";
+    jobText.className = "muted";
+  }
+
+  const notice = $("notice");
+  if (o.snapshotDays < 2) {
+    notice.hidden = false;
+    notice.textContent = o.snapshotDays === 0
+      ? "Aucun snapshot n'a encore été pris : les statistiques apparaîtront après le premier passage du job."
+      : "Une seule journée de snapshots : les deltas (rating, parties, winrate) apparaîtront à partir du deuxième snapshot quotidien.";
+  } else {
+    notice.hidden = true;
+  }
+
+  $("t-tracked").textContent = fmt.format(o.trackedPlayers);
+  $("t-with").textContent = fmt.format(o.playersWithSnapshot);
+  $("t-with-note").textContent = o.trackedPlayers
+    ? `${Math.round((o.playersWithSnapshot / o.trackedPlayers) * 100)} % des joueurs suivis` : "";
+  $("t-days").textContent = fmt.format(o.snapshotDays);
+  $("t-days-note").textContent = o.lastSnapshotDate ? `dernier le ${fmtDateLong(o.lastSnapshotDate)}` : "";
+  $("t-unranked").textContent = fmt.format(o.unrankedPlayers);
+
+  // The API only returns non-empty buckets: fill the gaps so the x axis stays linear.
+  const buckets = [];
+  const byFrom = new Map(o.ratingDistribution.map((b) => [b.from, b]));
+  const size = o.ratingDistribution.length ? o.ratingDistribution[0].to - o.ratingDistribution[0].from + 1 : 100;
+  if (o.ratingDistribution.length) {
+    const first = o.ratingDistribution[0].from, last = o.ratingDistribution[o.ratingDistribution.length - 1].from;
+    for (let from = first; from <= last; from += size) {
+      buckets.push(byFrom.get(from) || { from, to: from + size - 1, count: 0 });
+    }
+  }
+  barChart($("chart-ratings"), buckets.map((b) => ({ label: String(b.from), value: b.count, tip: `Rating ${b.from}–${b.to}` })), {
+    ariaLabel: "Distribution des ratings du dernier snapshot",
+    emptyMessage: "Pas encore de snapshot",
+    tickEvery: Math.max(1, Math.ceil(buckets.length / 8)),
+    edgeTicks: true,
+  });
+  dataTable($("table-ratings"), ["Tranche", "Joueurs"], buckets.map((b) => [`${b.from}–${b.to}`, fmt.format(b.count)]));
+
+  const days = o.snapshotsPerDay;
+  barChart($("chart-days"), days.map((d) => ({ label: fmtDate(d.date), value: d.count, tip: fmtDateLong(d.date) })), {
+    ariaLabel: "Nombre de snapshots par jour",
+    emptyMessage: "Pas encore de snapshot",
+    tickEvery: Math.max(1, Math.ceil(days.length / 4)),
+  });
+  dataTable($("table-days"), ["Jour", "Snapshots"], days.map((d) => [fmtDateLong(d.date), fmt.format(d.count)]));
+}
+
+// ---------------------------------------------------------------- players table
+
+function renderHead() {
+  const tr = $("head");
+  tr.replaceChildren();
+  for (const c of COLUMNS) {
+    const th = el("th", { scope: "col" });
+    if (c.sort) {
+      const b = el("button", { type: "button" }, c.label);
+      if (state.sort === c.sort) {
+        b.setAttribute("aria-sort", state.order === "desc" ? "descending" : "ascending");
+        b.dataset.arrow = state.order === "desc" ? "↓" : "↑";
+      }
+      b.addEventListener("click", () => {
+        if (state.sort === c.sort) state.order = state.order === "desc" ? "asc" : "desc";
+        else { state.sort = c.sort; state.order = c.sort === "name" ? "asc" : "desc"; }
+        state.offset = 0;
+        renderHead();
+        loadPlayers();
+      });
+      th.append(b);
+    } else {
+      th.textContent = c.label;
+    }
+    tr.append(th);
+  }
+}
+
+function deltaCell(value) {
+  const td = el("td", {}, signed(value));
+  if (value > 0) td.className = "up";
+  else if (value < 0) td.className = "down";
+  else if (value === null) td.className = "muted";
+  return td;
+}
+
+let playersRequest = 0;
+async function loadPlayers() {
+  const id = ++playersRequest;
+  $("table-wrap").classList.add("loading");
+  const params = new URLSearchParams({ period: state.period, sort: state.sort, order: state.order, limit: PAGE_SIZE, offset: state.offset });
+  if (state.q) params.set("q", state.q);
+  try {
+    const page = await api(`/players?${params}`);
+    if (id !== playersRequest) return; // a newer request superseded this one
+    state.total = page.total;
+    renderRows(page.players);
+  } catch (e) {
+    if (id !== playersRequest) return;
+    $("rows").replaceChildren(el("tr", {}, ""));
+    $("rows").firstChild.append(el("td", { colspan: COLUMNS.length, class: "error" }, `Erreur : ${e.message}`));
+  } finally {
+    if (id === playersRequest) $("table-wrap").classList.remove("loading");
+  }
+}
+
+function renderRows(players) {
+  const rows = players.map((p, i) => {
+    const tr = el("tr", { tabindex: 0 });
+    if (state.selected === p.brawlhallaId) tr.classList.add("selected");
+    tr.append(el("td", { class: "muted" }, fmt.format(state.offset + i + 1)));
+    const name = el("td", { class: "name", title: p.name }, p.name || "(sans nom)");
+    tr.append(name);
+    tr.append(el("td", { class: "muted" }, String(p.brawlhallaId)));
+    tr.append(el("td", {}, p.rating === null ? "–" : fmt.format(p.rating)));
+    tr.append(el("td", {}, p.peakRating === null ? "–" : fmt.format(p.peakRating)));
+    tr.append(el("td", {}, p.games === null ? "–" : fmt.format(p.games)));
+    tr.append(deltaCell(p.ratingDelta));
+    tr.append(deltaCell(p.gamesDelta));
+    const wr = p.gamesDelta > 0 ? `${((p.winsDelta / p.gamesDelta) * 100).toFixed(1)} %` : "–";
+    tr.append(el("td", { class: wr === "–" ? "muted" : "" }, wr));
+    tr.append(el("td", {}, fmt.format(p.snapshotCount)));
+    const open = () => openDetail(p);
+    tr.addEventListener("click", open);
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+    return tr;
+  });
+  if (!rows.length) {
+    const tr = el("tr");
+    tr.append(el("td", { colspan: COLUMNS.length, class: "muted" }, "Aucun joueur ne correspond."));
+    rows.push(tr);
+  }
+  $("rows").replaceChildren(...rows);
+  const from = state.total ? state.offset + 1 : 0;
+  const to = Math.min(state.offset + PAGE_SIZE, state.total);
+  $("page-info").textContent = `${fmt.format(from)}–${fmt.format(to)} sur ${fmt.format(state.total)} joueurs`;
+  $("prev").disabled = state.offset === 0;
+  $("next").disabled = state.offset + PAGE_SIZE >= state.total;
+}
+
+// ---------------------------------------------------------------- player detail
+
+let detailRequest = 0;
+async function openDetail(player) {
+  const id = ++detailRequest;
+  state.selected = player.brawlhallaId;
+  document.querySelectorAll("#rows tr.selected").forEach((tr) => tr.classList.remove("selected"));
+  $("detail").hidden = false;
+  $("d-name").textContent = player.name || "(sans nom)";
+  $("d-id").textContent = `Brawlhalla ID ${player.brawlhallaId}`;
+  $("d-stats").replaceChildren(el("div", { class: "muted" }, "Chargement…"));
+  $("chart-player").replaceChildren();
+  $("detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  try {
+    const [stats, snapshots] = await Promise.all([
+      api(`/players/${player.brawlhallaId}/stats?period=${state.period}`),
+      api(`/players/${player.brawlhallaId}/snapshots`),
+    ]);
+    if (id !== detailRequest) return;
+    renderDetail(stats, snapshots || []);
+  } catch (e) {
+    if (id !== detailRequest) return;
+    $("d-stats").replaceChildren(el("div", { class: "error" }, `Erreur : ${e.message}`));
+  }
+}
+
+function statTile(label, value, note) {
+  const card = el("div");
+  card.append(el("div", { class: "tile-label" }, label), el("div", { class: "tile-value" }, value));
+  if (note) card.append(el("div", { class: "tile-note" }, note));
+  return card;
+}
+
+function renderDetail(stats, snapshots) {
+  const tiles = [];
+  if (!stats) {
+    tiles.push(el("div", { class: "muted" }, "Aucun snapshot pour ce joueur : il sera pris au prochain passage du job."));
+  } else {
+    const enough = stats.snapshot_count > 1;
+    tiles.push(
+      statTile("Rating actuel", fmt.format(stats.current_rating)),
+      statTile(`Δ rating (${PERIOD_LABELS[stats.period]})`, enough ? signed(stats.rating_delta) : "–", enough ? null : "1 seul snapshot"),
+      statTile("Δ parties", enough ? signed(stats.games_delta) : "–"),
+      statTile("Δ victoires", enough ? signed(stats.wins_delta) : "–"),
+      statTile("Winrate période", stats.games_delta > 0 ? `${stats.winrate} %` : "–"),
+      statTile("Couverture", `${stats.effective_days} j`, `${stats.snapshot_count} snapshot${stats.snapshot_count > 1 ? "s" : ""}`),
+    );
+  }
+  $("d-stats").replaceChildren(...tiles);
+  lineChart($("chart-player"), snapshots.map((s) => ({ date: s.date, value: s.rating, games: s.games })), {
+    ariaLabel: "Rating du joueur par jour",
+    emptyMessage: "Pas encore de snapshot pour ce joueur",
+  });
+}
+
+// ---------------------------------------------------------------- wiring
+
+$("period").addEventListener("change", (e) => {
+  state.period = e.target.value; state.offset = 0; loadPlayers();
+  if (state.selected !== null && !$("detail").hidden) {
+    const row = { brawlhallaId: state.selected, name: $("d-name").textContent };
+    openDetail(row);
+  }
+});
+let searchTimer = null;
+$("search").addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.q = e.target.value.trim(); state.offset = 0; loadPlayers(); }, 250);
+});
+$("prev").addEventListener("click", () => { state.offset = Math.max(0, state.offset - PAGE_SIZE); loadPlayers(); });
+$("next").addEventListener("click", () => { state.offset += PAGE_SIZE; loadPlayers(); });
+$("d-close").addEventListener("click", () => {
+  $("detail").hidden = true; state.selected = null;
+  document.querySelectorAll("#rows tr.selected").forEach((tr) => tr.classList.remove("selected"));
+});
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (lastOverview) renderOverview(lastOverview); }, 150);
+});
+
+renderHead();
+loadOverview();
+loadPlayers();
+</script>
+</body>
+</html>

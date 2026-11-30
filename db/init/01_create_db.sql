@@ -2,7 +2,7 @@
 -- SYNOPSIS:
 -- Database initialization script for BrawlPulse that creates core tables for tracking
 -- Brawlhalla player statistics and daily performance snapshots. This schema maintains
--- a record of player identities (linked via Steam and Brawlhalla APIs) and historical
+-- a record of player identities (keyed by Brawlhalla ID, optionally linked to a Steam ID) and historical
 -- ELO ratings, match statistics, and legend-specific data.
 --
 -- TABLES:
@@ -12,7 +12,7 @@
 -- tracked_players table
 CREATE TABLE IF NOT EXISTS tracked_players (
     id SERIAL PRIMARY KEY,
-    steam_id BIGINT UNIQUE NOT NULL,
+    steam_id BIGINT UNIQUE,
     brawlhalla_id INT UNIQUE NOT NULL,
     current_name TEXT NOT NULL,
     added_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -27,8 +27,8 @@ CREATE TABLE IF NOT EXISTS player_names (
 
 CREATE INDEX idx_player_names_name ON player_names(name);
 -- tracked_players table comments
-COMMENT ON COLUMN tracked_players.steam_id IS 'Provided by the user for now';
-COMMENT ON COLUMN tracked_players.brawlhalla_id IS 'Resolved from the brawlhlla API';
+COMMENT ON COLUMN tracked_players.steam_id IS 'Optional: only set when the player was added by Steam ID';
+COMMENT ON COLUMN tracked_players.brawlhalla_id IS 'Main business identifier, resolved from the Brawlhalla API';
 COMMENT ON COLUMN tracked_players.current_name IS 'Last known in game name';
 COMMENT ON COLUMN tracked_players.added_at IS 'DEFAULT NOW()';
 

@@ -1,0 +1,13 @@
+[project]
+name = "brawlpulse-scripts"
+version = "0.1.0"
+description = "One-off data scripts for BrawlPulse: leaderboard dataset build and database seeding"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1",
+    "psycopg[binary]>=3.3.9",
+]
+
+[tool.uv]
+package = false
