@@ -4,8 +4,8 @@ import java.time.OffsetDateTime
 
 data class Player(
     val id: Int,
-    val steamId: Long,
     val brawlhallaId: Int,
+    val steamId: Long?,
     val currentName: String,
     val addedAt: OffsetDateTime
 )

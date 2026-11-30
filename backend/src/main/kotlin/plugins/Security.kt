@@ -6,7 +6,8 @@ import io.ktor.server.auth.*
 import java.security.MessageDigest
 
 fun Application.configureSecurity() {
-    val adminToken = System.getProperty("ADMIN_TOKEN")
+    // A blank token would leave the admin routes unusable without any warning.
+    val adminToken = System.getProperty("ADMIN_TOKEN")?.takeIf { it.isNotBlank() }
         ?: error("ADMIN_TOKEN not configured")
 
     authentication {

@@ -1,13 +1,12 @@
 package com.brawlpulse.api.features.snapshot
 
-import com.brawlpulse.api.infrastructure.brawlhalla.models.PlayerStatsGlobal
-import com.brawlpulse.api.infrastructure.brawlhalla.models.PlayerStatsRanked
-
 interface DailySnapshotsRepository {
 
-    suspend fun addDailySnapshot(id: Int, playerStatsGlobal: PlayerStatsGlobal, playerStatsRanked: PlayerStatsRanked)
+    /** Today's snapshot of [playerId]; a second call on the same day is ignored. */
+    suspend fun addDailySnapshot(playerId: Int, stats: SnapshotStats)
 
-    suspend fun deleteAllSnapshots(steamId: Long)
+    suspend fun deleteAllSnapshots(playerId: Int)
 
-    suspend fun getAllSnapshots(steamId: Long): List<DailySnapshot>
+    /** Snapshots of the tracked player [playerId] (tracked_players.id), oldest first. */
+    suspend fun getAllSnapshots(playerId: Int): List<DailySnapshot>
 }

@@ -2,8 +2,8 @@ package com.brawlpulse.api.features.player
 
 fun daoToModel(dao: PlayerDAO) = Player(
     dao.id.value,
-    dao.steamId,
     dao.brawlhallaId,
+    dao.steamId,
     dao.currentName,
     dao.addedAt
 )

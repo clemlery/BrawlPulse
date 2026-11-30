@@ -1,6 +1,8 @@
 package com.brawlpulse.api.features.stats
 
+import com.brawlpulse.api.features.player.brawlhallaIdParameter
 import com.brawlpulse.api.features.stats.result.GetPlayerStatsResult
+import com.brawlpulse.api.plugins.respondError
 import io.ktor.http.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -33,18 +35,18 @@ private fun PlayerStats.toResponse() = PlayerStatsResponse(
 )
 
 fun Route.statsRoutes(playerStatsService: PlayerStatsService) {
-    get("/players/{steamId}/stats") {
-        val steamId = call.parameters["steamId"]?.toLongOrNull()
-            ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid steamId")
+    get("/players/{brawlhallaId}/stats") {
+        val brawlhallaId = call.brawlhallaIdParameter()
+            ?: return@get call.respondError(HttpStatusCode.BadRequest, "Invalid brawlhallaId")
 
         val period = call.request.queryParameters["period"] ?: "7d"
 
-        when (val result = playerStatsService.getPlayerStats(steamId, period)) {
+        when (val result = playerStatsService.getPlayerStats(brawlhallaId, period)) {
             is GetPlayerStatsResult.Success -> call.respond(HttpStatusCode.OK, result.stats.toResponse())
-            is GetPlayerStatsResult.PlayerNotFound -> call.respond(HttpStatusCode.NotFound, "Player not tracked")
+            is GetPlayerStatsResult.PlayerNotFound -> call.respondError(HttpStatusCode.NotFound, "Player not tracked")
             is GetPlayerStatsResult.NoSnapshots -> call.respond(HttpStatusCode.NoContent)
             is GetPlayerStatsResult.InvalidPeriod ->
-                call.respond(HttpStatusCode.BadRequest, "Invalid period. Supported: 7d, 4w, 6m, 1y, all")
+                call.respondError(HttpStatusCode.BadRequest, "Invalid period. Supported: 7d, 4w, 6m, 1y, all")
         }
     }
 }

@@ -18,6 +18,11 @@
   - [Tous les Legends](#tous-les-legends)
   - [Un Legend spécifique](#un-legend-spécifique)
 - [Codes d'erreur](#codes-derreur)
+- [API v1 (sans clé)](#api-v1-sans-clé)
+  - [Classement ranked v1](#classement-ranked-v1)
+  - [Statistiques d'un joueur v1](#statistiques-dun-joueur-v1)
+  - [Erreurs v1](#erreurs-v1)
+  - [Écarts entre v0 et v1](#écarts-entre-v0-et-v1)
 - [Référence des valeurs](#référence-des-valeurs)
   - [Régions](#régions)
   - [Brackets](#brackets)
@@ -590,6 +595,176 @@ GET /legend/{legend_id}?api_key={KEY}
   }
 }
 ```
+
+---
+
+## API v1 (sans clé)
+
+> **Vérifié par curl le 25/11/2026.** La [documentation officielle](https://dev.brawlhalla.com/) ne précise
+> pas la forme des paramètres : ce sont des **paramètres de query string**, sans clé API.
+
+```
+Base URL : https://api.brawlhalla.com/v1
+```
+
+| Limite officielle | Valeur |
+|-------------------|--------|
+| 5 minutes         | 2 000 requêtes |
+
+Aucun en-tête de quota (`X-RateLimit-*`, `Retry-After`) n'a été observé sur les réponses 200.
+BrawlPulse se limite à 1 500 requêtes / 5 min pour garder une marge.
+
+### Classement ranked v1
+
+```
+GET /v1/leaderboard/ranked?game_mode=1v1&region=ALL&page=1&max_results=50
+```
+
+| Paramètre     | Requis | Valeurs observées |
+|---------------|--------|-------------------|
+| `game_mode`   | Oui (400 `game_mode: Required` sinon) | `1v1`, `2v2` |
+| `region`      | Non    | En **majuscules** uniquement : `ALL`, `US-E`, `EU`, `SEA`, `BRZ`, `AUS`, `US-W`, `JPN`, `SA`, `ME`. `all` → 400 |
+| `page`        | Non    | Commence à `1` (`0` renvoie la page 1). Au-delà de `total_pages` : `rankings` vide |
+| `max_results` | Non    | 50 maximum (`100` → 400 `max_results cannot be greater than 50`) |
+
+**Réponse :**
+
+```json
+{
+  "rankings": [
+    {
+      "players": [{ "id": 5461700, "username": "Lopes" }],
+      "best_rating": 2893,
+      "rank": 1,
+      "rating": 2864,
+      "wins": 2348,
+      "losses": 364,
+      "region": "BRZ",
+      "tier": "Valhallan"
+    }
+  ],
+  "total_pages": 13186
+}
+```
+
+| Champ         | Type    | Description |
+|---------------|---------|-------------|
+| `players`     | array   | 1 joueur en `1v1`, 2 en `2v2` (`id` = brawlhalla_id, `username` = pseudo) |
+| `best_rating` | integer | ELO maximum de la saison (équivalent de `peak_rating` en v0) |
+| `rating`      | integer | ELO actuel |
+| `wins` / `losses` | integer | Le nombre de parties vaut `wins + losses` (pas de champ `games`) |
+| `rank`, `region`, `tier` | | Comme en v0 |
+| `total_pages` | integer | Nombre de pages pour `max_results` donné (13 186 pages de 50 en 1v1 le 25/11/2026) |
+
+Le champ `best_legend*` de la v0 n'existe pas en v1.
+
+### Statistiques d'un joueur v1
+
+```
+GET /v1/player/stats?brawlhalla_id={id}&mode={mode}
+```
+
+`mode` est **obligatoire** (absent → 404). Modes testés : `all` et `ranked_1v1` répondent ;
+`ranked_3v3` a répondu 404 pour les joueurs testés.
+
+**`mode=all`** — statistiques tous modes confondus :
+
+```json
+{
+  "brawlhalla_id": 5461700,
+  "name": "Lopes",
+  "games": 146231,
+  "wins": 109845,
+  "xp": 15814938,
+  "xp_percentage": 0,
+  "level": 100,
+  "damage_bomb": 55728,
+  "damage_mine": 32432,
+  "damage_spikeball": 28647,
+  "damage_sidekick": 51219,
+  "hit_snowball": 800,
+  "ko_bomb": 619,
+  "ko_mine": 372,
+  "ko_sidekick": 13,
+  "ko_snowball": 207,
+  "ko_spikeball": 308,
+  "region_ranks": [],
+  "legends": [
+    {
+      "legend_id": 10, "games": 7448, "wins": 5641,
+      "damage_dealt": 4002615, "damage_taken": 2833904, "kos": 21940, "falls": 13932,
+      "suicides": 927, "team_kos": 255, "match_time": 1251825,
+      "damage_unarmed": 787672, "damage_thrown_item": 72199,
+      "damage_weapon_one": 1778023, "damage_weapon_two": 1309800, "damage_gadgets": 19722,
+      "ko_unarmed": 4366, "ko_weapon_one": 9963, "ko_weapon_two": 6134, "ko_gadgets": 179,
+      "time_held_weapon_one": 521250, "time_held_weapon_two": 360059,
+      "xp": 909487, "level": 92, "xp_percentage": 0.6007939577102661
+    }
+  ]
+}
+```
+
+`legends` contient tous les legends (70 pour ce joueur), y compris ceux jamais joués.
+**Pas de `rating` ni de `peak_rating`** en `mode=all` : il faut un second appel en `ranked_1v1`.
+
+**`mode=ranked_1v1`** — saison ranked 1v1 en cours :
+
+```json
+{
+  "brawlhalla_id": 5461700,
+  "name": "Lopes",
+  "games": 2712,
+  "wins": 2348,
+  "rating": 2864,
+  "peak_rating": 2893,
+  "region": "BRZ",
+  "region_ranks": [],
+  "legends": [
+    { "legend_id": 10, "games": 8, "wins": 8, "rating": 1142, "peak_rating": 1142, "tier": "Silver 1" }
+  ]
+}
+```
+
+Pas de `tier`, `global_rank` ni `region_rank` au niveau du joueur (le tier n'existe que par legend).
+`legends` ne contient que les legends joués en ranked cette saison (25 pour ce joueur).
+
+### Erreurs v1
+
+Les erreurs sont en **`text/plain`**, pas en JSON :
+
+| Cas | Réponse |
+|-----|---------|
+| `brawlhalla_id` inconnu ou invalide, `mode` absent ou inconnu | `404 Player not found` |
+| Joueur existant mais sans partie ranked 1v1 cette saison (`mode=ranked_1v1`) | `404 Player not found` |
+| Paramètre de classement invalide | `400 <paramètre>: <raison>` |
+
+Pour distinguer « joueur inconnu » de « joueur non classé », appeler `mode=all` d'abord.
+
+> **Faux 404 intermittents (observés le 25/11/2026).** La v1 répond parfois `404 Player not found`
+> pour des joueurs qui existent, par épisodes de quelques secondes, **sans 429 ni en-tête de quota** :
+> 16 requêtes parallèles → 16 × 404 ; 20 requêtes séquentielles rapides → 4 × 200 puis 16 × 404 ;
+> 1 requête / 2 s pendant 60 s → 4 × 404 au milieu de 26 × 200 ; 1 requête / s pendant 60 s → 50 × 200.
+> Le même joueur repasse en 200 en 1 à 5 s. La cause (limite de rafale cachée ou instabilité) n'est
+> pas établie. Un 404 v1 n'est donc fiable qu'après quelques nouvelles tentatives espacées : le
+> backend retente 3 fois (2 s, 5 s, 15 s) dans le job, 2 fois (1 s, 3 s) sur `POST /players`.
+> La latence observée est d'environ 1 s par appel.
+
+### Écarts entre v0 et v1
+
+| Sujet | v0 | v1 |
+|-------|----|----|
+| Clé API | Obligatoire (`api_key`) | Aucune |
+| Recherche par Steam ID | `GET /search?steamid=...` (dépréciée ; `200 []` si inconnu) | **N'existe pas** |
+| `brawlhalla_id` inconnu | `/player/{id}/stats` → `200 {}` ; `/player/{id}/ranked` → `200` avec des valeurs vides | `404 Player not found` |
+| Encodage des pseudos | **Mojibake** : octets UTF-8 renvoyés comme des caractères Latin-1 (`yÃ¼z` pour `yüz`, `Ï\u0080` pour `π`) | UTF-8 correct |
+| Nombres de dégâts | Chaînes (`"damagedealt": "1234"`) | Entiers (`"damage_dealt": 1234`) |
+| Noms de champs | Collés (`damagebomb`, `teamkos`) | snake_case (`damage_bomb`, `team_kos`) |
+| `legend_name_key` | Présent | **Absent** (seulement `legend_id`) |
+| `clan` | Présent dans `/stats` | Absent |
+| Couverture | Certains comptes anciens (ex. id 2) existent en v0 | Les mêmes comptes répondent 404 |
+| Régions | `jpn` en paramètre | Paramètre `JPN`, mais les entrées du classement portent `"region": "JPS"` |
+| Fiabilité des 404 | Pas observé | Faux 404 intermittents (voir [Erreurs v1](#erreurs-v1)) |
+| Fraîcheur | Classement observé en retard sur la v1 lors d'un premier appel | À jour |
 
 ---
 

@@ -1,6 +1,6 @@
 package com.brawlpulse.api.features.snapshot
 
-import com.brawlpulse.api.infrastructure.brawlhalla.models.LegendStats
+import kotlinx.serialization.json.JsonElement
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
@@ -12,6 +12,6 @@ data class DailySnapshot(
     val games : Int,
     val rating : Int,
     val peakRating : Int,
-    val legendsRaw : List<LegendStats>,
+    val legendsRaw : JsonElement,
     val createdAt : OffsetDateTime
 )

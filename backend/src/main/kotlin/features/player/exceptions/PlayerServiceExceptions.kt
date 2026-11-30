@@ -14,3 +14,8 @@ class BrawlhallaApiUnavailableException(
     message: String? = null,
     cause: Throwable? = null
 ) : PlayerServiceException(message, cause)
+
+class PlayerNotFoundException(
+    message: String? = null,
+    cause: Throwable? = null
+) : PlayerServiceException(message, cause)

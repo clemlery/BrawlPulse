@@ -25,9 +25,7 @@ fun Application.configureStatusPages() {
         // Ktor answers 415 itself, before StatusPages sees any exception, and its
         // default body echoes the target class name: replace that body.
         status(HttpStatusCode.UnsupportedMediaType) { call, status ->
-            call.respond(status, buildJsonObject {
-                put("error", "Unsupported or empty request body")
-            })
+            call.respondError(status, "Unsupported or empty request body")
         }
 
         exception<Throwable> { call, cause ->
@@ -37,16 +35,22 @@ fun Application.configureStatusPages() {
                 call.request.path(),
                 cause
             )
-            call.respond(HttpStatusCode.InternalServerError, buildJsonObject {
-                put("error", "Internal server error")
-            })
+            call.respondError(HttpStatusCode.InternalServerError, "Internal server error")
         }
     }
 }
 
 private suspend fun ApplicationCall.respondBadRequest(reason: String?) {
     application.log.info("Bad request on {} {}: {}", request.httpMethod.value, request.path(), reason)
-    respond(HttpStatusCode.BadRequest, buildJsonObject {
-        put("error", "Bad request")
+    respondError(HttpStatusCode.BadRequest, "Bad request")
+}
+
+/**
+ * Answers with the API's error body, {"error": "<message>"}. [message] is shown
+ * to clients as is: keep it generic and log the details separately.
+ */
+suspend fun ApplicationCall.respondError(status: HttpStatusCode, message: String) {
+    respond(status, buildJsonObject {
+        put("error", message)
     })
 }
